@@ -1,9 +1,14 @@
-Create Database
+# Transit Gateway Flow Logs - Athena Queries
 
+## Create Database
+
+```sql
 CREATE DATABASE tgwlogs;
+```
 
-Create Table
+## Create Table
 
+```sql
 CREATE EXTERNAL TABLE tgw_flow_logs (
     version string,
     resourceType string,
@@ -45,27 +50,30 @@ CREATE EXTERNAL TABLE tgw_flow_logs (
 PARTITIONED BY (day string)
 ROW FORMAT DELIMITED
 FIELDS TERMINATED BY ' '
-LOCATION 's3://tgw-flow-logs-all-to-s3/AWSLogs/593664021363/vpcflowlogs/eu-west-1'
+LOCATION 's3://my-tgw-flow-logs-bucket/AWSLogs/123456789012/vpcflowlogs/eu-west-1'
 TBLPROPERTIES
 (
 "skip.header.line.count"="1",
 "projection.enabled" = "true",
 "projection.accid.type" = "enum",
-"projection.accid.values" = "593664021363",
+"projection.accid.values" = "123456789012",
 "projection.region.type" = "enum",
 "projection.region.values" = "eu-west-1",
 "projection.day.type" = "date",
 "projection.day.range" = "2025/08/07,NOW",
 "projection.day.format" = "yyyy/MM/dd",
-"storage.location.template" = "s3://tgw-flow-logs-all-to-s3/AWSLogs/593664021363/vpcflowlogs/eu-west-1/${day}/"
+"storage.location.template" = "s3://my-tgw-flow-logs-bucket/AWSLogs/123456789012/vpcflowlogs/eu-west-1/${day}/"
 )
+```
 
+---
 
+## Detect Traffic with No Route in TGW Route Table
 
+> - When there is no route in TGW route table packetslostnoroute value is not "0"
+> - When there is route in TGW route table, packetslostnoroute value is 0
 
-Below query provides the output for source/destination that don’t have route in TGW route table.
-	• When there is no route in TGW route table packetslostnoroute value is not “0”
-	• When there is route in TGW route table, packetslostnoroute value is 0
+```sql
 SELECT from_unixtime(start) AS start_time,
        tgwid,
        tgwattachmentid,
@@ -79,12 +87,14 @@ FROM tgw_flow_logs
 WHERE packetslostnoroute <> 0
 ORDER BY start DESC
 LIMIT 10;
- 
- 
- 
-The below query provides an output when there is a route pointing to a blackhole.
-	• When destination ip route state is blackhole, packetsLostBlackhole value is not “0”
-	• When there is proper route, packetsLostBlackhole is 0
+```
+
+## Detect Traffic Pointing to a Blackhole Route
+
+> - When destination ip route state is blackhole, packetsLostBlackhole value is not "0"
+> - When there is proper route, packetsLostBlackhole is 0
+
+```sql
 SELECT tgwid,
        tgwattachmentid,
        tgwsrcvpcid,
@@ -97,20 +107,22 @@ FROM tgw_flow_logs
 WHERE packetslostblackhole <> 0
 ORDER BY start DESC
 LIMIT 10;
- 
- 
- 
- 
-Below query finds top data transfer by TGW Attachment.
+```
+
+## Top Data Transfer by TGW Attachment
+
+```sql
 SELECT tgwpairattachmentid,
        SUM(bytes) AS data_transferred
 FROM tgw_flow_logs
 GROUP BY tgwpairattachmentid
 ORDER BY data_transferred DESC
 LIMIT 10;
- 
- 
-Below Query will help find top data transfer from TGW attachment including source and destination information.
+```
+
+## Top Data Transfer by TGW Attachment (with Source and Destination)
+
+```sql
 SELECT srcaddr,
        dstaddr,
        tgwpairattachmentid,
@@ -121,65 +133,64 @@ FROM tgw_flow_logs
 GROUP BY srcaddr, dstaddr, tgwpairattachmentid, tgwdstvpcaccountid, tgwdstvpcid
 ORDER BY data_transferred DESC
 LIMIT 10;
- 
- 
- 
- 
-Below Query provides Data transfer between source vpc and destination vpc
+```
+
+## Data Transfer Between Source VPC and Destination VPC
+
+```sql
 SELECT tgwsrcvpcid,
        tgwdstvpcid,
        SUM(bytes) AS total_transferred
 FROM tgw_flow_logs
 GROUP BY tgwsrcvpcid, tgwdstvpcid
 ORDER BY total_transferred DESC;
- 
- 
- 
- 
- 
-Traffic Trend Over Time (per day)
+```
+
+## Traffic Trend Over Time (per Day)
+
+```sql
 SELECT date_trunc('day', from_unixtime(start)) AS day,
        SUM(bytes) AS total_bytes
 FROM tgw_flow_logs
 GROUP BY date_trunc('day', from_unixtime(start))
 ORDER BY total_bytes DESC;
- 
- 
- 
- 
-Traffic by Protocol
+```
+
+## Traffic by Protocol
+
+```sql
 SELECT protocol,
        SUM(bytes) AS total_bytes
 FROM tgw_flow_logs
 GROUP BY protocol
 ORDER BY total_bytes DESC;
- 
- 
- 
- 
-Top Receivers (Destination IPs)
+```
+
+## Top Receivers (Destination IPs)
+
+```sql
 SELECT dstaddr,
        SUM(bytes) AS total_bytes
 FROM tgw_flow_logs
 GROUP BY dstaddr
 ORDER BY total_bytes DESC
 LIMIT 10;
- 
- 
- 
- 
-Top Talkers (Source IPs)
+```
+
+## Top Talkers (Source IPs)
+
+```sql
 SELECT srcaddr,
        SUM(bytes) AS total_bytes
 FROM tgw_flow_logs
 GROUP BY srcaddr
 ORDER BY total_bytes DESC
 LIMIT 10;
- 
- 
- 
- 
-Traffic Volume by Source and Destination IPs
+```
+
+## Traffic Volume by Source and Destination IPs
+
+```sql
 SELECT srcaddr,
        dstaddr,
        SUM(bytes) AS total_bytes
@@ -187,11 +198,11 @@ FROM tgw_flow_logs
 GROUP BY srcaddr, dstaddr
 ORDER BY total_bytes DESC
 LIMIT 20;
- 
- 
- 
- 
-Identify traffic flows between VPCs in different AWS accounts:
+```
+
+## Cross-Account VPC Traffic Flows
+
+```sql
 SELECT tgwsrcvpcaccountid,
        tgwdstvpcaccountid,
        SUM(bytes) AS total_bytes,
@@ -200,11 +211,11 @@ FROM tgw_flow_logs
 GROUP BY tgwsrcvpcaccountid, tgwdstvpcaccountid
 ORDER BY total_bytes DESC
 LIMIT 20;
- 
- 
- 
- 
-Analyze traffic flows by flow direction to understand ingress and egress traffic patterns:
+```
+
+## Traffic by Flow Direction (Ingress/Egress)
+
+```sql
 SELECT flowdirection,
        srcaddr,
        dstaddr,
@@ -213,12 +224,11 @@ FROM tgw_flow_logs
 GROUP BY flowdirection, srcaddr, dstaddr
 ORDER BY total_bytes DESC
 LIMIT 20;
- 
- 
- 
- 
- 
-Drill down on specific Transit Gateway attachments to analyze traffic per attachment:
+```
+
+## Traffic per TGW Attachment
+
+```sql
 SELECT tgwattachmentid,
        SUM(bytes) AS total_bytes,
        SUM(packets) AS total_packets
@@ -226,21 +236,22 @@ FROM tgw_flow_logs
 GROUP BY tgwattachmentid
 ORDER BY total_bytes DESC
 LIMIT 10;
- 
- 
- 
- 
-View TCP flags distribution to identify suspicious or abnormal TCP traffic:
+```
+
+## TCP Flags Distribution
+
+```sql
 SELECT tcpflags,
        SUM(bytes) AS total_bytes
 FROM tgw_flow_logs
 GROUP BY tcpflags
 ORDER BY total_bytes DESC
 LIMIT 10;
- 
- 
- 
-Identify traffic flows between different VPCs (including cross-account) with byte and packet counts:
+```
+
+## Cross-VPC Traffic Flows (with Account Details)
+
+```sql
 SELECT tgwsrcvpcid,
        tgwdstvpcid,
        tgwsrcvpcaccountid,
@@ -251,3 +262,4 @@ FROM tgw_flow_logs
 GROUP BY tgwsrcvpcid, tgwdstvpcid, tgwsrcvpcaccountid, tgwdstvpcaccountid
 ORDER BY total_bytes DESC
 LIMIT 20;
+```

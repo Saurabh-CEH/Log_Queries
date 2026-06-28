@@ -1,3 +1,8 @@
+# ALB Access Logs - Athena Queries
+
+## Create Table
+
+```sql
 CREATE EXTERNAL TABLE IF NOT EXISTS table_alb_access_logs (
             type string,
             time string,
@@ -45,7 +50,7 @@ CREATE EXTERNAL TABLE IF NOT EXISTS table_alb_access_logs (
             'input.regex' = 
         '([^ ]*) ([^ ]*) ([^ ]*) ([^ ]*):([0-9]*) ([^ ]*)[:-]([0-9]*) ([-.0-9]*) ([-.0-9]*) ([-.0-9]*) (|[-0-9]*) (-|[-0-9]*) ([-0-9]*) ([-0-9]*) \"([^ ]*) (.*) (- |[^ ]*)\" \"([^\"]*)\" ([A-Z0-9-_]+) ([A-Za-z0-9.-]*) ([^ ]*) \"([^\"]*)\" \"([^\"]*)\" \"([^\"]*)\" ([-.0-9]*) ([^ ]*) \"([^\"]*)\" \"([^\"]*)\" \"([^ ]*)\" \"([^\\s]+?)\" \"([^\\s]+)\" \"([^ ]*)\" \"([^ ]*)\" ?([^ ]*)?'
             )
-            LOCATION 's3://172-external-alb-access-logs/'
+            LOCATION 's3://my-alb-access-logs-bucket/'
             TBLPROPERTIES
             (
              "projection.enabled" = "true",
@@ -56,5 +61,6 @@ CREATE EXTERNAL TABLE IF NOT EXISTS table_alb_access_logs (
              "projection.day.format" = "yyyy/MM/dd",
              "projection.day.interval" = "1",
              "projection.day.interval.unit" = "DAYS",
-             "storage.location.template" = "s3://172-external-alb-access-logs/${alb}/AWSLogs/593664021363/elasticloadbalancing/eu-west-1/${day}"
+             "storage.location.template" = "s3://my-alb-access-logs-bucket/${alb}/AWSLogs/123456789012/elasticloadbalancing/eu-west-1/${day}"
             )
+```

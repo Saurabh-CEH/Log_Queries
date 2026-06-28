@@ -1,6 +1,8 @@
-# Athena table for Alert log
+# Network Firewall Alert Logs - Athena Queries
 
+## Create Table
 
+```sql
 CREATE EXTERNAL TABLE table_nfalert (
   firewall_name string,
   availability_zone string,
@@ -61,7 +63,7 @@ CREATE EXTERNAL TABLE table_nfalert (
 )
 PARTITIONED BY (region string, day string)
 ROW FORMAT SERDE 'org.openx.data.jsonserde.JsonSerDe'
-LOCATION 's3://nfw-log-check/AWSLogs/593664021363/network-firewall/alert/eu-west-1/Test-SMTP/'
+LOCATION 's3://my-network-firewall-logs-bucket/AWSLogs/123456789012/network-firewall/alert/eu-west-1/Test-SMTP/'
 TBLPROPERTIES (
     "skip.header.line.count"= "1",
     "projection.enabled" = "true",
@@ -70,11 +72,15 @@ TBLPROPERTIES (
     "projection.day.type" = "date",
     "projection.day.range" = "2025/08/07,NOW",
     "projection.day.format" = "yyyy/MM/dd",
-    "storage.location.template" = "s3://nfw-log-check/AWSLogs/593664021363/network-firewall/alert/${region}/Test-SMTP/${day}/"
+    "storage.location.template" = "s3://my-network-firewall-logs-bucket/AWSLogs/123456789012/network-firewall/alert/${region}/Test-SMTP/${day}/"
 )
+```
 
+---
 
-Top Alert Signatures Triggered (Most Frequent Threats)
+## Top Alert Signatures Triggered (Most Frequent Threats)
+
+```sql
 SELECT
   event.alert.signature,
   COUNT(*) AS alert_count
@@ -82,11 +88,11 @@ FROM table_nfalert
 GROUP BY event.alert.signature
 ORDER BY alert_count DESC
 LIMIT 20;
- 
- 
- 
- 
-Top Blocked Hostnames (Malicious or Denylisted Sites)
+```
+
+## Top Blocked Hostnames (Malicious or Denylisted Sites)
+
+```sql
 SELECT
   event.tls.sni,
   COUNT(*) AS blocked_count
@@ -95,10 +101,11 @@ WHERE event.alert.action = 'blocked'
 GROUP BY event.tls.sni
 ORDER BY blocked_count DESC
 LIMIT 20;
- 
- 
- 
-Alerted Source IPs (Potentially Compromised Hosts)
+```
+
+## Alerted Source IPs (Potentially Compromised Hosts)
+
+```sql
 SELECT
   event.src_ip,
   COUNT(*) AS alert_count
@@ -106,11 +113,11 @@ FROM table_nfalert
 GROUP BY event.src_ip
 ORDER BY alert_count DESC
 LIMIT 20;
- 
- 
- 
- 
-Top Destination Ports in Alert Logs
+```
+
+## Top Destination Ports in Alert Logs
+
+```sql
 SELECT
   event.dest_port,
   COUNT(*) AS alert_count
@@ -118,11 +125,11 @@ FROM table_nfalert
 GROUP BY event.dest_port
 ORDER BY alert_count DESC
 LIMIT 20;
- 
- 
- 
- 
-Investigate Blocked Attempts to Specific Domains
+```
+
+## Investigate Blocked Attempts to Specific Domains
+
+```sql
 SELECT
   event.timestamp,
   event.src_ip,
@@ -133,22 +140,22 @@ WHERE event.alert.signature = 'not matching any TLS allowlisted FQDNs'
   AND event.tls.sni = 'ssm.eu-west-1.amazonaws.com'
 ORDER BY event.timestamp DESC
 LIMIT 20;
- 
- 
- 
- 
-Alert Counts by Action (Allowed, Blocked, etc.)
+```
+
+## Alert Counts by Action (Allowed, Blocked, etc.)
+
+```sql
 SELECT
   event.alert.action,
   COUNT(*) AS alert_count
 FROM table_nfalert
 GROUP BY event.alert.action
 ORDER BY alert_count DESC;
- 
- 
- 
- 
-View All Recent Alerts With Key Details
+```
+
+## View All Recent Alerts With Key Details
+
+```sql
 SELECT
   event.timestamp,
   event.src_ip,
@@ -163,11 +170,11 @@ SELECT
 FROM table_nfalert
 ORDER BY event.timestamp DESC
 LIMIT 10;
- 
- 
- 
- 
-View All Recent Alerts With Key Details with specific action
+```
+
+## View All Recent Alerts With Specific Action
+
+```sql
 SELECT
   event.timestamp,
   event.src_ip,
@@ -181,26 +188,26 @@ FROM table_nfalert
 WHERE event.alert.action = 'blocked'
 ORDER BY event.timestamp DESC
 LIMIT 10;
+```
 
+---
 
+## Time Filtering Examples
 
+Filter for events on a specific day:
 
-
-# Below mentioned are few examples of how you can filter data based on the time in Athena
-
-# Filter for events that occurred on a specific day
-# This query uses the date_trunc function to truncate the event.timestamp field to the nearest day and compares it with a specific date ('2023-05-15' in this case). The WHERE clause filters for events that occurred on May 15, 2023.
-
+```sql
 WHERE date_trunc('day', from_iso8601_timestamp(event.timestamp)) = DATE '2023-05-15'
+```
 
+Filter for events within a specific time range:
 
-# Filter for events that occurred within a specific time range
-# This query uses the BETWEEN operator to filter for events that occurred within a specific time range (12:00 PM to 1:00 PM on May 15, 2023 in this case). The from_iso8601_timestamp function is used to convert the event.timestamp string to a timestamp value that can be compared with the TIMESTAMP values.
-
+```sql
 WHERE from_iso8601_timestamp(event.timestamp) BETWEEN TIMESTAMP '2023-05-15 12:00:00' AND TIMESTAMP '2023-05-15 13:00:00'
+```
 
+Filter for events during a specific hour range:
 
-# Filter for events that occurred during a specific hour range
-# This query uses the hour function to extract the hour component from the event.timestamp field, and filters for events that occurred between 9:00 AM and 5:00 PM, in this case.
-
+```sql
 WHERE hour(from_iso8601_timestamp(event.timestamp)) BETWEEN 9 AND 17
+```

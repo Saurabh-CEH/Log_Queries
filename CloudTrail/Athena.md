@@ -1,8 +1,10 @@
-https://docs.aws.amazon.com/athena/latest/ug/query-examples-cloudtrail-logs.html
+# CloudTrail - Athena Queries
 
+> Reference: https://docs.aws.amazon.com/athena/latest/ug/query-examples-cloudtrail-logs.html
 
+## Create Table
 
-
+```sql
 CREATE EXTERNAL TABLE IF NOT EXISTS table_cloudtrail (
   eventversion STRING,
   useridentity STRUCT<
@@ -96,7 +98,7 @@ PARTITIONED BY (region string, day string)
 ROW FORMAT SERDE 'org.apache.hive.hcatalog.data.JsonSerDe'
 STORED AS INPUTFORMAT 'com.amazon.emr.cloudtrail.CloudTrailInputFormat'
 OUTPUTFORMAT 'org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat'
-LOCATION 's3://cloudtrail-awslogs-593664021363-dhbyzizl-isengard-do-not-delete/AWSLogs/593664021363/CloudTrail/'
+LOCATION 's3://my-cloudtrail-logs-bucket/AWSLogs/123456789012/CloudTrail/'
 TBLPROPERTIES (
   'projection.enabled' = 'true',
   'projection.region.type' = 'enum',
@@ -106,33 +108,37 @@ TBLPROPERTIES (
   'projection.day.format' = 'yyyy/MM/dd',
   'projection.day.interval' = '1',
   'projection.day.interval.unit' = 'DAYS',
-  'storage.location.template' = 's3://cloudtrail-awslogs-593664021363-dhbyzizl-isengard-do-not-delete/AWSLogs/593664021363/CloudTrail/${region}/${day}/'
+  'storage.location.template' = 's3://my-cloudtrail-logs-bucket/AWSLogs/123456789012/CloudTrail/${region}/${day}/'
 );
+```
 
+---
 
+## Find Users Who Launched New EC2 Instances After a Specific Date
 
-
-I want to find which users launched new instances after July 1st 2025 in ap-south-1, and sort it in descending order.
+```sql
 SELECT eventname, useridentity.sessionContext.sessionissuer.username, useridentity.sessionContext, eventtime, requestparameters, responseelements 
 FROM table_cloudtrail
 WHERE region = 'ap-south-1' AND eventname = 'RunInstances'AND eventtime > '2025-07-01T00:00:00Z'
 ORDER BY eventtime DESC
 LIMIT 10;
+```
 
+## Track Access Key Activity
 
-
-I want to track an Access Key Activity
+```sql
 SELECT eventname, useridentity.sessionContext.sessionissuer.username, sourceIPAddress, eventtime, requestparameters 
 FROM table_cloudtrail
-WHERE (useridentity.accessKeyID = 'aceessjeuiudscib') AND eventtime > '2025-05-01T00:00:00Z'
+WHERE (useridentity.accessKeyID = 'ABCDEFGHIJKLMNO') AND eventtime > '2025-05-01T00:00:00Z'
 ORDER BY eventtime ASC
 LIMIT 10
+```
 
+## Find Newly Created IAM Users After a Specific Date
 
-
-I want to look for new users created after March 25th
+```sql
 SELECT eventname, useridentity.sessionContext.sessionissuer.username, eventtime, requestparameters, responseelements 
 FROM table_cloudtrail
 WHERE eventname = 'CreateUser'AND eventtime > '2025-01-01T00:00:00Z'
 ORDER BY eventtime DESC
-
+```

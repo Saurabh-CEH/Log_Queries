@@ -1,10 +1,14 @@
-Database Creation:
+# WAF Logs - Athena Queries
+
+## Create Database
+
+```sql
 CREATE DATABASE waf_logs_db
+```
 
+## Create Table
 
-Table creation:
-
-
+```sql
 CREATE EXTERNAL TABLE `table_waflogs`(
   `timestamp` bigint,
   `formatversion` int,
@@ -140,7 +144,7 @@ PARTITIONED BY
 ROW FORMAT SERDE 'org.openx.data.jsonserde.JsonSerDe'
 STORED AS INPUTFORMAT 'org.apache.hadoop.mapred.TextInputFormat'
 OUTPUTFORMAT 'org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat'
-LOCATION 's3://aws-waf-logs-test-saurabh/AWSLogs/593664021363/WAFLogs/eu-west-1/New-Test/'
+LOCATION 's3://my-waf-logs-bucket/AWSLogs/123456789012/WAFLogs/eu-west-1/New-Test/'
 TBLPROPERTIES
 (
  "projection.enabled" = "true",
@@ -148,19 +152,20 @@ TBLPROPERTIES
  "projection.day.range" = "2025/06/18,NOW",
  "projection.day.format" = "yyyy/MM/dd",
  "projection.accid.type" = "enum",
-"projection.accid.values" = "593664021363",
+"projection.accid.values" = "123456789012",
 "projection.region.type" = "enum",
 "projection.region.values" = "eu-west-1",
  "projection.day.interval" = "1",
  "projection.day.interval.unit" = "DAYS",
- 
- "storage.location.template" = "s3://aws-waf-logs-test-saurabh/AWSLogs/${accid}/WAFLogs/${region}/New-Test/${day}"
+ "storage.location.template" = "s3://my-waf-logs-bucket/AWSLogs/${accid}/WAFLogs/${region}/New-Test/${day}"
 )
+```
 
+---
 
+## Count Matched IPs with Excluded Rules (Last 10 Days)
 
-
-Count the matched IP addresses that align with excluded rules in the last 10 days
+```sql
 WITH test_dataset AS (
     SELECT *
     FROM waf_logs
@@ -176,14 +181,18 @@ WHERE allrulegroups.excludedRules IS NOT NULL
   AND from_unixtime(timestamp / 1000) > now() - INTERVAL '100' DAY
 GROUP BY httpRequest.clientIp, allrulegroups.ruleGroupId, allrulegroups.excludedRules
 ORDER BY count DESC
+```
 
+## Return Records for a Specific Date Range and IP Address
 
-Return records for a specified date range and IP address
+```sql
 SELECT * FROM waf_logs 
 WHERE httpRequest.clientIp = '101.32.218.31' AND "day" >= '2025/08/07' AND "day" < '2025/08/08'
+```
 
+## Count Blocked Requests Grouped by Specific Attributes
 
-Count the number of times a request was blocked, grouped by specific attributes
+```sql
 SELECT   COUNT(*) AS count,
   webaclid,
   terminatingruleid,
@@ -194,9 +203,11 @@ WHERE action='BLOCK'
 GROUP BY webaclid, terminatingruleid, httprequest.clientip, httprequest.uri
 ORDER BY count DESC
 LIMIT 100;
+```
 
+## Group All Custom Rules by Number of Times Matched (COUNT)
 
-Group all counted custom rules by number of times matched
+```sql
 SELECT  count(*) AS count,
          httpsourceid,
          httprequest.clientip,
@@ -208,17 +219,19 @@ WHERE action <> 'BLOCK' AND cardinality(nonTerminatingMatchingRules) > 0
 GROUP BY t.ruleid, t.action, httpsourceid, httprequest.clientip 
 ORDER BY "count" DESC
 Limit 50
+```
 
+## Filter by IP Address
 
-
-Run a query with a filter IP address
+```sql
 SELECT * FROM "waf_logs" 
 WHERE httprequest.clientip = '18.203.18.124' 
 LIMIT 10;
+```
 
+## Filter on a Specific Rule
 
-
-Filter on a Specific Rule
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 action as Action, httprequest.country as Country, httprequest.clientip as ClientIP, terminatingrulematchdetails as MatchedDetails, httprequest.uri as URI, 
@@ -227,10 +240,11 @@ element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'user-ag
 from "waf_logs"
 WHERE terminatingruleid = 'New-Test_IPV4_Allow'
 LIMIT 10
+```
 
+## Filter by Blocked Requests
 
-
-Filter by Blocked Requests:
+```sql
 SELECT
   from_unixtime(timestamp / 1000) AS Event_Time,
   httprequest.clientip AS ClientIP,
@@ -240,8 +254,11 @@ FROM waf_logs
 WHERE action = 'BLOCK'
 ORDER BY timestamp DESC
 LIMIT 10;
+```
 
+## Filter by Blocked Requests for Specific IP and Date
 
+```sql
 SELECT
   from_unixtime(timestamp / 1000) AS Event_Time,
   httprequest.clientip AS ClientIP,
@@ -251,10 +268,11 @@ FROM waf_logs
 WHERE action = 'BLOCK' AND httprequest.clientip = '13.203.120.131' AND "day" >= '2025/09/29' AND "day" < '2025/09/29'
 ORDER BY timestamp DESC
 LIMIT 10;
+```
 
+## Filter by Allowed Requests (Including Default Action)
 
-
-Filter by Allowed Requests including Default_Action:
+```sql
 SELECT
   from_unixtime(timestamp / 1000) AS Event_Time,
   action,
@@ -264,9 +282,11 @@ FROM waf_logs
 WHERE action = 'ALLOW'
 ORDER BY timestamp DESC
 LIMIT 20;
+```
 
+## Filter Allowed Requests (Excluding Default Action)
 
-Filter allowed requests excluding Default_Action:
+```sql
 SELECT
   from_unixtime(timestamp / 1000) AS Event_Time,
   action,
@@ -277,9 +297,11 @@ WHERE action = 'ALLOW'
   AND terminatingruleid != 'Default_Action'
 ORDER BY timestamp DESC
 LIMIT 10;
+```
 
+## Filter on a Specific String in URI or Args
 
-Filter on a Specific String (In a specific fields because there is no alternative of @message in Athena like CloudWatch)
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 terminatingruleid as Rule, action as Action, httprequest.country as Country, httprequest.clientip as ClientIP, httpRequest.httpMethod as Method, httprequest.uri as URI, 
@@ -289,10 +311,11 @@ from "waf_logs"
 WHERE lower(coalesce(httprequest.uri, ''))  LIKE '%ldap%'
    OR lower(coalesce(httprequest.args, '')) LIKE '%ldap%'
 LIMIT 10
+```
 
+## Filter on Host
 
-
-Filter on Host
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 terminatingruleid as Rule, action as Action, httprequest.country as Country, httprequest.clientip as ClientIP, httprequest.uri as URI, 
@@ -300,10 +323,11 @@ element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'host'),
 from "waf_logs"
 WHERE element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'host'), 1).value != 'EXT-ALB-FOR-WAF-WITH-S3-LOG-836431639.eu-west-1.elb.amazonaws.com'
 LIMIT 10
+```
 
+## Filter on POST Requests
 
-
-Filter on POST Requests
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'user-agent'), 1).value as UserAgent,
@@ -313,10 +337,11 @@ from "waf_logs"
 WHERE httpRequest.httpMethod = 'POST'
 AND day >= '2025/08/06'
 LIMIT 10
+```
 
+## Filter for Specific User Agent String
 
-
-Filter for specific user agent string
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 day,
@@ -325,10 +350,11 @@ element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'user-ag
 from "waf_logs"
 where element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'user-agent'), 1).value like '%google%'
 LIMIT 10
+```
 
+## Filter for Specific Headers (User-Agent, Host, Cookie)
 
-
-Filter for specific header like user-agent and host or any other
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 day,
@@ -342,10 +368,11 @@ AND element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'use
 AND httprequest.uri = '/Core/Skin/Login.aspx'
 AND httprequest.httpmethod = 'HEAD'
 order by 1 desc
+```
 
+## Filter Requests Not Originating from Country X
 
-
-Filter Requests not originating from Country X
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 terminatingRuleId as Rule, action, httpRequest.country as Country, httpRequest.clientIp as ClientIP, httpRequest.uri as URI,
@@ -354,10 +381,11 @@ element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'host'),
 from "waf_logs"
 where httpRequest.country != 'IE'
 LIMIT 10
+```
 
+## Filter for Cross-Site Scripting or SQL Injection
 
-
-Filter for Cross-Site Scripting or SQL Injection
+```sql
 SELECT
 from_unixtime(timestamp / 1000) AS Event_Time,
 terminatingRuleId as Rule, action, terminatingRuleMatchDetails, httpRequest.country as Country, httpRequest.clientIp as ClientIP, httpRequest.uri as URI,
@@ -369,10 +397,11 @@ where day >= '2025/07/31' AND day < '2025/08/08'
   AND (terminatingrulematchdetails[1].conditiontype LIKE '%XSS%'
    OR terminatingrulematchdetails[1].conditiontype LIKE '%SQL%')
 LIMIT 20
+```
 
+## Time Series Based on a Terminating Rule
 
-
-Time Series based on a Terminating Rule
+```sql
 SELECT
 from_unixtime( (cast(timestamp/1000 AS bigint) / 1800) * 1800 ) AS time_bin, -- 1800 sec = 30 min
 count(*) AS requestCount
@@ -380,10 +409,11 @@ FROM waf_logs
 WHERE terminatingruleid = 'AWS-AWSManagedRulesCommonRuleSet'
 GROUP BY 1
 ORDER BY time_bin;
+```
 
+## Summarize Blocked Requests by ClientIP, Country, URI and Rule
 
-
-Summarize Blocked Requests by ClientIP, Country, URI and Rule
+```sql
 SELECT
 terminatingRuleId as Rule, httpRequest.country as Country, httpRequest.clientIp as ClientIP, httpRequest.uri as URI,
 count(*) AS RequestCount
@@ -391,9 +421,11 @@ From waf_logs
 WHERE action = 'BLOCK'
 GROUP BY httpRequest.country, httpRequest.clientIp, httpRequest.uri, terminatingRuleId
 ORDER BY RequestCount DESC
+```
 
+## Top Client IPs with Date Filter
 
-Top Client IPs with date filter
+```sql
 SELECT
   httprequest.clientip AS ClientIP,
   count(*) AS RequestCount
@@ -402,10 +434,11 @@ WHERE day >= '2025/06/20' AND day < '2025/06/30'
 GROUP BY httprequest.clientip
 ORDER BY RequestCount DESC
 LIMIT 5;
+```
 
+## Top Countries
 
-
-Top Countries
+```sql
 SELECT
 httpRequest.country as Country,
 count(*) AS RequestCount
@@ -413,9 +446,11 @@ From waf_logs
 GROUP BY httpRequest.country
 ORDER BY RequestCount DESC
 LIMIT 10
+```
 
+## Top Hosts
 
-Top Hosts
+```sql
 SELECT
 element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'host'), 1).value AS Host,
 count(*) AS RequestCount
@@ -423,9 +458,11 @@ From waf_logs
 GROUP BY element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'host'), 1).value
 ORDER BY RequestCount DESC
 LIMIT 10
+```
 
+## Top Talker with Additional Details
 
-Top talker with additional details
+```sql
 SELECT count(*) AS countRequests,httprequest.clientip, terminatingruleid, httprequest.uri
 FROM "waf_logs" 
 WHERE 
@@ -433,9 +470,11 @@ WHERE
 GROUP BY httprequest.clientip,terminatingruleid, httprequest.uri
 ORDER BY count(*) DESC
 LIMIT 10
+```
 
+## Top URIs
 
-Top URIs
+```sql
 SELECT
 httpRequest.uri as URI,
 count(*) AS RequestCount
@@ -443,9 +482,11 @@ From waf_logs
 GROUP BY httpRequest.uri
 ORDER BY RequestCount DESC
 LIMIT 10
+```
 
+## Top Methods
 
-Top Methods
+```sql
 SELECT
 httpRequest.httpMethod as Method,
 count(*) AS RequestCount
@@ -453,9 +494,11 @@ From waf_logs
 GROUP BY httpRequest.httpMethod
 ORDER BY RequestCount DESC
 LIMIT 10
+```
 
+## Top Terminating Rules
 
-Top Terminating Rules
+```sql
 SELECT
 terminatingruleid as Rule,
 count(*) AS RequestCount
@@ -463,10 +506,11 @@ From waf_logs
 GROUP BY terminatingruleid
 ORDER BY RequestCount DESC
 LIMIT 10
+```
 
+## Top UserAgents
 
-
-Top UserAgents
+```sql
 SELECT
 element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'user-agent'), 1).value AS UserAgent,
 count(*) AS RequestCount
@@ -474,10 +518,11 @@ From waf_logs
 GROUP BY element_at(filter(httprequest.headers, headers -> lower(headers.name) = 'user-agent'), 1).value
 ORDER BY RequestCount DESC
 LIMIT 10
+```
 
+## Top 10 User-Agents for Requests Counted by a Rule
 
-
-Top ten User-Agents for all of the requests counted by a rule
+```sql
 WITH user_agents AS (
   SELECT 
     w.timestamp,
@@ -503,9 +548,11 @@ FROM filtered_rules
 GROUP BY user_agent
 ORDER BY requestCount DESC
 LIMIT 10;
+```
 
+## Top 10 User-Agents for Counted Requests (with uniqueIP, first_seen, last_seen)
 
-Top ten User-Agents for all of the requests counted by a rule (includes uniqueIP, first_seen and last_seen)
+```sql
 WITH user_agents AS (
   SELECT 
     w.timestamp,
@@ -541,11 +588,11 @@ FROM filtered_rules
 GROUP BY user_agent, ruleid, action
 ORDER BY requestCount DESC
 LIMIT 10;
+```
 
+## Top Traffic by Rate-Based Rule and URI
 
-
-Top traffic by rate based and URI
-
+```sql
 SELECT
   httprequest.clientip AS clientip,
   terminatingruleid,
@@ -560,12 +607,11 @@ WHERE
 AND terminatingruletype = 'RATE_BASED'
 GROUP BY  1,2,3 ,4,5,6
 ORDER BY five_minute
+```
 
+## Find Requests Marked by Malicious or Bot Labels
 
-
-
-
-Find Requests Marked by Malicious or Bot Labels
+```sql
 SELECT
   httprequest.clientip,
   httprequest.uri,
@@ -584,22 +630,21 @@ WHERE day BETWEEN '2025/08/10' AND '2025/08/14'
 GROUP BY httprequest.clientip, httprequest.uri, label.name
 ORDER BY hits DESC
 LIMIT 10;
+```
 
+## List All Unique Labels Triggered in Recent Traffic
 
-
-
-List All Unique Labels Triggered in Recent Traffic
+```sql
 SELECT DISTINCT label.name
 FROM table_waflogs
 CROSS JOIN UNNEST(labels) AS t(label)
 WHERE day BETWEEN '2025/08/01' AND '2025/08/14'
 ORDER BY label.name;
+```
 
+## Top IPs Triggering Malicious Labels
 
-
-
-Top IPs Triggering Malicious Labels
-
+```sql
 SELECT
   httprequest.clientIp AS ip,
   COUNT(*) AS malicious_requests
@@ -614,3 +659,4 @@ WHERE day = '2025/08/14'
 GROUP BY ip
 ORDER BY malicious_requests DESC
 LIMIT 20;
+```
