@@ -140,3 +140,12 @@ stats sum(event.netflow.bytes) as bytesTransferred by event.src_ip, event.dest_i
 ```
 stats count () as Count by event.tls.sni as SNI | filter event.verdict.action = "alert" | sort Count desc | limit 100
 ```
+
+## Query 15: CW filter that can be used where we parse the ARN to rulegroup name for easier analysis for dropped traffic:
+```
+fields firewall_name as FW, availability_zone as AZ, event.alert.signature_id as SigID, event.timestamp as Time, event.app_proto as App_Proto, event.src_ip as Src_IP, event.src_port as Src_Port, event.event_type as Type, event.alert.severity as Sev, event.alert.signature as Signature, event.verdict.action as Final_Verdict, event.flow_id as Flow_ID, event.dest_ip as Dst_IP, event.dest_port as Dst_Port, event.proto as Protocol, event.tls.sni as TLS_SNI, event.http.hostname as Host
+| parse event.aws_metadata.resource_arn "stateful-rulegroup/*" as RuleGroupName
+| display TLS_SNI, Host, SigID, RuleGroupName, Flow_ID, Final_Verdict, Time, Src_IP, Src_Port, Dst_IP, Dst_Port, Protocol, Signature
+| sort @timestamp desc
+| filter Final_Verdict = "drop"
+```
