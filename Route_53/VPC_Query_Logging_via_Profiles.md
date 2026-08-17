@@ -21,7 +21,7 @@
 > ```
 >
 > The source **child account ID** is embedded in the file name (and the source
-> account/VPC are present inside the log records), but the folder hierarchy does
+> account/instance-id are present inside the log records), but the folder hierarchy does
 > not create separate paths per account or per VPC.
 
 > [!WARNING]
