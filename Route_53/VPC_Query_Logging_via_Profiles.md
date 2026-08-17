@@ -1,21 +1,43 @@
 
 # Route 53 VPC Query Logging - Athena Queries
 
-> [!WARNING]
-> **DNS query log format differs when delivered via Route 53 Profiles.**
+> [!NOTE]
+> **S3 object layout for query logs delivered via a Route 53 Profile**
 >
-> When query logging is delivered through a Route 53 Profile (rather than a
-> standard, directly-associated query logging configuration), the log object
-> format in the S3 bucket changes:
+> When query logging is delivered through a Route 53 Profile, log objects are
+> written under the **Profile owner's account ID and the Profile ID** — not
+> under per-child-account or per-VPC prefixes.
+>
+> **Object key structure:**
+>
+> ```
+> <bucket-name>/AWSLogs/<r53_profile_owner_account_id>/dnsquerylogs/<r53_profile_id>/YYYY/MM/DD/<log_file>
+> ```
+>
+> **Example object key:**
+>
+> ```
+> r53-profile-id_dnsquerylogs_child-account-id_2026-08-17-14_4b6ff51a.log.gz
+> ```
+>
+> The source **child account ID** is embedded in the file name (and the source
+> account/VPC are present inside the log records), but the folder hierarchy does
+> not create separate paths per account or per VPC.
+
+> [!WARNING]
+> **Log field difference: `vpc_id` is replaced by `resource_id`**
+>
+> Logs delivered via a Route 53 Profile use a slightly different record format
+> than standard (directly-associated) query logging:
 >
 > - The **`vpc_id`** field is **not present**.
-> - It is replaced by **`resource_id`**, which captures the **Profile ID**
+> - It is replaced by **`resource_id`**, which holds the **Profile ID**
 >   (not the VPC ID).
 >
-> Account and object-path layout is also anchored to the Profile owner rather
-> than the source VPC/account. Keep this in mind when writing Athena queries or
-> parsers — filtering or partitioning on `vpc_id` will fail for Profile-delivered
-> logs; use `resource_id` instead.
+> When writing Athena queries or parsers for Profile-delivered logs, filter/
+> partition on **`resource_id`** — queries expecting `vpc_id` will return no
+> results.
+
 
 ## Create Database
 
