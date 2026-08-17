@@ -77,7 +77,7 @@ ORDER BY minute_bin DESC;
 SELECT query_timestamp,
        COUNT(query_name) AS qps
 FROM table_resolverlogs
-WHERE srcids.resolver_endpoint = 'rslvr-out-e64b17be161c4c1ea'
+WHERE srcids.resolver_endpoint = 'rslvr-out-3b3jh3b4rvnv34'
 GROUP BY query_timestamp
 ORDER BY qps DESC;
 ```
@@ -87,7 +87,7 @@ ORDER BY qps DESC;
 ```sql
 SELECT query_timestamp, vpc_id, srcids.instance, query_name, rcode
 FROM table_resolverlogs
-WHERE vpc_id = 'vpc-047c02deae9f0ba2b'
+WHERE vpc_id = '3b3jh3b4rvnv34'
 LIMIT 10;
 ```
 
@@ -96,7 +96,7 @@ LIMIT 10;
 ```sql
 SELECT query_timestamp, vpc_id, srcids.instance, query_name, rcode, firewall_rule_group_id, firewall_domain_list_id
 FROM table_resolverlogs
-WHERE vpc_id = 'vpc-0151544ea6fffc541'
+WHERE vpc_id = 'vpc-3b3jh3b4rvnv34'
   AND firewall_rule_action = 'BLOCK'
 LIMIT 10;
 ```

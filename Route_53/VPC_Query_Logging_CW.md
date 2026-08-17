@@ -14,7 +14,7 @@ fields @timestamp, @message, @logStream, @log
 
 ```
 fields query_timestamp, query_name
-| filter srcids.resolver_endpoint='rslvr-out-43d3f66317264e3a9'
+| filter srcids.resolver_endpoint='rslvr-out-3b3jh3b4rvnv34'
 | stats count(query_name) as QPS by query_timestamp
 | sort QPS desc
 ```
@@ -23,7 +23,7 @@ fields query_timestamp, query_name
 
 ```
 fields @timestamp, vpc_id, srcids.instance, query_name, rcode
-| filter vpc_id = 'vpc-0151544ea6fffc541'
+| filter vpc_id = 'vpc-3b3jh3b4rvnv34'
 | limit 10
 ```
 
@@ -31,7 +31,7 @@ fields @timestamp, vpc_id, srcids.instance, query_name, rcode
 
 ```
 fields @timestamp, vpc_id, srcids.instance, query_name, rcode, firewall_rule_group_id, firewall_domain_list_id
-| filter vpc_id = 'vpc-0151544ea6fffc541' and firewall_rule_action = "BLOCK"
+| filter vpc_id = 'vpc-3b3jh3b4rvnv34' and firewall_rule_action = "BLOCK"
 | limit 10Co
 ```
 
