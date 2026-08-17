@@ -1,6 +1,22 @@
 
 # Route 53 VPC Query Logging - Athena Queries
 
+> [!WARNING]
+> **DNS query log format differs when delivered via Route 53 Profiles.**
+>
+> When query logging is delivered through a Route 53 Profile (rather than a
+> standard, directly-associated query logging configuration), the log object
+> format in the S3 bucket changes:
+>
+> - The **`vpc_id`** field is **not present**.
+> - It is replaced by **`resource_id`**, which captures the **Profile ID**
+>   (not the VPC ID).
+>
+> Account and object-path layout is also anchored to the Profile owner rather
+> than the source VPC/account. Keep this in mind when writing Athena queries or
+> parsers — filtering or partitioning on `vpc_id` will fail for Profile-delivered
+> logs; use `resource_id` instead.
+
 ## Create Database
 
 ```sql
