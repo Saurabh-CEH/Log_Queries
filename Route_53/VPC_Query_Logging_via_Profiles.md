@@ -1,5 +1,5 @@
 
-# Route 53 VPC Query Logging - Athena Queries
+# Route 53 VPC Query Logging via Route 53 Profiles - Athena Queries
 
 > [!NOTE]
 > **S3 object layout for query logs delivered via a Route 53 Profile**
